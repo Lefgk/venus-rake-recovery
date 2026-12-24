@@ -69,7 +69,7 @@ flowchart LR
 
 > **Statement of Consent by Counterclaimants: RAKE Farm / Venus Fund Recovery**
 >
-> We, the individuals confirming this statement below, are people who previously made a counterclaim to the funds locked in the Venus vaults following the RAKE Farm incident in 2021. We have reviewed the [final recovery proposal](https://github.com/Lefgk/venus-rake-recovery) and agree to it.
+> We, the individuals confirming this statement below, are people who previously made a counterclaim to the funds locked in the Venus vaults following the RAKE Farm incident in 2021. We have reviewed the final recovery proposal (https://github.com/Lefgk/venus-rake-recovery) and agree to it.
 >
 > We support the recovery proposal and request that Venus proceed with its approval and implementation.
 >
