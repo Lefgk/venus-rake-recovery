@@ -83,7 +83,7 @@ flowchart LR
 >
 > By claiming my share of the recovered funds, I confirm that:
 >
-> I have read the [recovery proposal](https://github.com/Lefgk/venus-rake-recovery) and understand how the funds are distributed: 70% to depositors, 20% to Venus and 10% to the RAKE owner as recovery cost. My share is calculated from the farm shares recorded for my wallet, and anything unclaimed 90 days after the countdown starts goes to the strategies' owner.
+> I have read the recovery proposal (https://github.com/Lefgk/venus-rake-recovery) and understand how the funds are distributed: 70% to depositors, 20% to Venus and 10% to the RAKE owner as recovery cost. My share is calculated from the farm shares recorded for my wallet, and anything unclaimed 90 days after the countdown starts goes to the strategies' owner.
 >
 > I am claiming voluntarily, on my own behalf, from the wallet that holds the shares.
 >
