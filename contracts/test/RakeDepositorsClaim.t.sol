@@ -181,6 +181,35 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         assertEq(c.sharesOf(alice, address(usdc)), ALICE_USDC);
     }
 
+    function test_claimNeedsTheExactNote() public {
+        _fundAndOpen(140_000e18, 2.73e8);
+        assertEq(c.CLAIM_NOTE(), NOTE, "wording changed");
+        string[4] memory wrong = ["", "I agree", string.concat(NOTE, " "), "i have read and agree to the Claim Terms and Waiver."];
+        for (uint256 i; i < wrong.length; ++i) {
+            vm.prank(alice);
+            vm.expectRevert("terms not accepted");
+            c.claim(wrong[i]);
+            vm.prank(alice);
+            vm.expectRevert("terms not accepted");
+            c.claimToken(address(usdc), wrong[i]);
+        }
+        vm.prank(alice);
+        (bool ok,) = address(c).call(abi.encodeWithSignature("claim()"));
+        assertFalse(ok, "no way to claim without the note");
+        assertEq(usdc.balanceOf(alice), 0);
+
+        vm.expectEmit(address(c));
+        emit RakeDepositorsClaim.TermsAccepted(alice, NOTE);
+        vm.prank(alice);
+        c.claimToken(address(usdc), NOTE);
+        vm.expectEmit(address(c));
+        emit RakeDepositorsClaim.TermsAccepted(alice, NOTE);
+        vm.prank(alice);
+        c.claim(NOTE);
+        assertApproxEqAbs(usdc.balanceOf(alice), 105_000e18, 1);
+        assertEq(btc8.balanceOf(alice), 2.73e8);
+    }
+
     function test_splitIsProRataOfWhatArrived() public {
         _fundAndOpen(140_000e18, 2.73e8);
         assertEq(vUsdc.balanceOf(address(c)), 0, "vTokens redeemed");
@@ -188,9 +217,9 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         assertEq(usdc.balanceOf(c.FEE_RECIPIENT()), 20_000e18, "fee = 10%, in underlying");
 
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         vm.prank(bob);
-        c.claim();
+        c.claim(NOTE);
         // 140,000 split 3:1 (rounding down at most 1 wei each)
         assertApproxEqAbs(usdc.balanceOf(alice), 105_000e18, 1);
         assertApproxEqAbs(usdc.balanceOf(bob), 35_000e18, 1);
@@ -200,7 +229,7 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
     function test_differentAmountStillSplitsSameRatio() public {
         _fundAndOpen(123_480e18, 1);
         vm.prank(bob);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(usdc.balanceOf(bob), 123_480e18 / 4, 1);
     }
 
@@ -208,7 +237,7 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         _fundAndOpen(140_000e18, 2.73e8);
         uint256 q = c.claimable(alice, address(usdc));
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertEq(usdc.balanceOf(alice), q);
         assertEq(c.claimable(alice, address(usdc)), 0);
     }
@@ -216,14 +245,14 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
     function test_onlyDepositorsAndOnlyOnce() public {
         _fundAndOpen(140_000e18, 2.73e8);
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         vm.prank(alice);
         vm.expectRevert("nothing to claim");
-        c.claim();
+        c.claim(NOTE);
         assertTrue(c.claimedAll(alice));
         vm.prank(makeAddr("stranger"));
         vm.expectRevert("nothing to claim");
-        c.claim();
+        c.claim(NOTE);
     }
 
     /// If farm shares ever grew after open, nobody could be paid past the pool.
@@ -231,11 +260,11 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         _fundAndOpen(140_000e18, 2.73e8);
         farm.setShares(14, bob, 10 * (ALICE_USDC + BOB_USDC)); // impossible on the real farm
         vm.prank(bob);
-        c.claimToken(address(usdc)); // capped to shares == totalShares → at most the whole pool
+        c.claimToken(address(usdc), NOTE); // capped to shares == totalShares → at most the whole pool
         assertApproxEqAbs(usdc.balanceOf(bob), 140_000e18, 1);
         vm.prank(alice);
         vm.expectRevert("pool exhausted");
-        c.claimToken(address(usdc));
+        c.claimToken(address(usdc), NOTE);
     }
 
     /// Dust attack: underlying and vTokens sent here before the VIP change neither the pool nor the
@@ -252,9 +281,9 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         assertEq(vUsdc.balanceOf(address(c)), 5_000e18, "pre-VIP vTokens not redeemed");
 
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         vm.prank(bob);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(usdc.balanceOf(alice), 105_000e18, 1);
         assertApproxEqAbs(usdc.balanceOf(bob), 35_000e18, 1);
 
@@ -315,9 +344,9 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         btc8.block_(alice);
         vm.prank(alice);
         vm.expectRevert("transfer failed");
-        c.claim();
+        c.claim(NOTE);
         vm.prank(alice);
-        c.claimToken(address(usdc));
+        c.claimToken(address(usdc), NOTE);
         assertApproxEqAbs(usdc.balanceOf(alice), 105_000e18, 1);
         assertFalse(c.claimedAll(alice));
         assertEq(c.claimable(alice, address(btc8)), 2.73e8);
@@ -330,7 +359,7 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         farm.setShares(14, alice, 0); // a farm withdrawal after the rescue burns her shares
         _fundAndOpen(140_000e18, 2.73e8);
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(usdc.balanceOf(alice), 105_000e18, 1); // full claim kept
     }
 
@@ -354,14 +383,14 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
     function test_unrecordedWalletFallsBackToLiveShares() public {
         _fundAndOpen(140_000e18, 2.73e8);
         vm.prank(bob);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(usdc.balanceOf(bob), 35_000e18, 1);
     }
 
     function test_afterDeadlineRemainderToFeeRecipient() public {
         _fundAndOpen(140_000e18, 2.73e8);
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
 
         vm.warp(block.timestamp + 90 days);
         vm.expectRevert("window open");
@@ -370,7 +399,7 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         vm.warp(block.timestamp + 1);
         vm.prank(bob);
         vm.expectRevert("window closed");
-        c.claim();
+        c.claim(NOTE);
 
         uint256 left = usdc.balanceOf(address(c));
         uint256 b0 = usdc.balanceOf(feeRecipient);
@@ -408,10 +437,10 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         assertEq(c.pool(address(xvs)), 900e18);
 
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertFalse(c.claimedAll(bob));
         vm.prank(bob);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(xvs.balanceOf(alice), 731.25e18, 1);
         assertApproxEqAbs(xvs.balanceOf(bob), 168.75e18, 1);
         assertTrue(c.claimedAll(alice) && c.claimedAll(bob));
@@ -424,41 +453,41 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         assertEq(c.pool(address(xvs)), 0);
         assertEq(c.claimable(alice, address(xvs)), 0);
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertTrue(c.claimedAll(alice));
         vm.prank(alice);
         vm.expectRevert("nothing to claim");
-        c.claimToken(address(xvs));
+        c.claimToken(address(xvs), NOTE);
     }
 
     /// XVS stays open: it can arrive after open, in several transfers, and is claimable each time.
     function test_xvsArrivingAfterOpenIsStillClaimable() public {
         _fundAndOpen(140_000e18, 2.73e8);
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertTrue(c.claimedAll(alice));
 
         xvs.mint(address(c), 1_000e18); // first XVS transfer, after open
         assertFalse(c.claimedAll(alice));
         assertApproxEqAbs(c.claimable(alice, address(xvs)), 731.25e18, 1, "preview");
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(xvs.balanceOf(alice), 731.25e18, 1);
         assertEq(xvs.balanceOf(dev), 100e18, "fee once");
 
         xvs.mint(address(c), 1_000e18); // second transfer
         vm.prank(alice);
-        c.claimToken(address(xvs));
+        c.claimToken(address(xvs), NOTE);
         assertApproxEqAbs(xvs.balanceOf(alice), 1_462.5e18, 2);
         vm.prank(bob);
-        c.claim();
+        c.claim(NOTE);
         assertApproxEqAbs(xvs.balanceOf(bob), 337.5e18, 2);
         assertEq(xvs.balanceOf(dev), 200e18, "each arrival fee'd once");
         assertLe(c.paidOut(address(xvs)), c.pool(address(xvs)));
 
         vm.prank(alice);
         vm.expectRevert("nothing to claim");
-        c.claimToken(address(xvs));
+        c.claimToken(address(xvs), NOTE);
     }
 
     /// A VIP that lands long after deploy still opens: nothing was swept in the meantime.
@@ -466,7 +495,7 @@ contract RakeDepositorsClaimTest is Test, IClaimCfg {
         vm.warp(block.timestamp + 200 days);
         _fundAndOpen(140_000e18, 2.73e8);
         vm.prank(alice);
-        c.claim();
+        c.claim(NOTE);
         assertGt(usdc.balanceOf(alice), 0);
     }
 

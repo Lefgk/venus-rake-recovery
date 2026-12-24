@@ -56,8 +56,9 @@ interface IVTokenClaim {
 ///     not rescued; a market that cannot redeem is pooled in vTokens; XVS excepted: its pool grows
 ///     as XVS arrives) and starts the 90-day clock. A fee transfer that fails is kept here as
 ///     `feeDue` for `withdrawFee`, so it never blocks open() or a claim.
-///  4. Depositors call `claim()` (all tokens) or `claimToken(token)` (one) — paid only to
-///     msg.sender. Per-token flags, so one token that refuses a transfer blocks only itself.
+///  4. Depositors call `claim(note)` (all tokens) or `claimToken(token, note)` (one), where `note` is
+///     CLAIM_NOTE, their agreement to the claim terms and waiver — paid only to msg.sender.
+///     Per-token flags, so one token that refuses a transfer blocks only itself.
 ///  5. 90 days after `open()` anyone may call `sweep(token)` for any token, vTokens included;
 ///     everything goes to FEE_RECIPIENT. The only clock is `open()`: before it, nothing can be
 ///     swept, and the funds and `open()` arrive in the same VIP transaction.
@@ -72,6 +73,10 @@ contract RakeDepositorsClaim {
     address internal constant RAKE_FARM = 0x7f7Bf15B9c68D23339C31652C8e860492991760d;
 
     uint256 public constant CLAIM_WINDOW = 90 days;
+    /// @notice The words every claimer must send with the claim, so their agreement is on-chain in the same
+    ///         transaction. The full Claim Terms and Waiver are shown on the claim site before signing.
+    string public constant CLAIM_NOTE =
+        "I have read and agree to the Claim Terms and Waiver. By claiming, I waive all rights to future legal action against the RAKE project and its owner, Venus Protocol, the Venus team and the Venus DAO relating to the RAKE incident, the frozen funds and their recovery.";
     /// Recovery cost on XVS arrivals.
     uint256 public constant FEE_BPS = 1_000;
     /// Recovery cost on the redeemed underlying: 1/8 of the 80% that arrives = 10% of the net.
@@ -109,6 +114,7 @@ contract RakeDepositorsClaim {
     event Recorded(address indexed wallet);
     event Opened(uint256 openedAt, uint256 deadline);
     event FeeTaken(address indexed token, uint256 amount);
+    event TermsAccepted(address indexed wallet, string note);
     event Claimed(address indexed wallet, address indexed token, uint256 amount);
     event Swept(address indexed token, uint256 amount);
 
@@ -241,8 +247,10 @@ contract RakeDepositorsClaim {
     // ─────────────────────────────────── claim window ───────────────────────────────────
 
     /// @notice Withdraw msg.sender's cut of every token not yet claimed, to msg.sender.
-    function claim() external {
+    /// @param note must be CLAIM_NOTE, word for word: the claimer's agreement to the terms.
+    function claim(string calldata note) external {
         _requireWindow();
+        _acceptTerms(note);
         bool any;
         for (uint256 i; i < tokens.length; ++i) {
             if (_claimOne(msg.sender, tokens[i])) any = true;
@@ -256,8 +264,10 @@ contract RakeDepositorsClaim {
 
     /// @notice Withdraw msg.sender's cut of one token. Lets a wallet take its other tokens if
     ///         one token refuses a transfer to it.
-    function claimToken(address token) external {
+    /// @param note must be CLAIM_NOTE, as in `claim`.
+    function claimToken(address token, string calldata note) external {
         _requireWindow();
+        _acceptTerms(note);
         if (token == XVS && token != address(0)) {
             _syncXvs();
             require(_claimXvs(msg.sender), "nothing to claim");
@@ -347,6 +357,11 @@ contract RakeDepositorsClaim {
     function _arrived(address v) internal view returns (uint256) {
         uint256 bal = _balance(v);
         return captured && bal > vTokensBefore[v] ? bal - vTokensBefore[v] : 0;
+    }
+
+    function _acceptTerms(string calldata note) internal {
+        require(keccak256(bytes(note)) == keccak256(bytes(CLAIM_NOTE)), "terms not accepted");
+        emit TermsAccepted(msg.sender, note);
     }
 
     function _requireWindow() internal view {

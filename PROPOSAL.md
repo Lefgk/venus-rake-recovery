@@ -57,11 +57,43 @@ flowchart LR
 
 **Who deploys what.** The RAKE owner deploys the claim contract and the one rescue patch bound to it, before the vote; Venus deploys nothing. The fee and leftovers go to the RAKE owner (`0x16c7C45725A977ae6530e8dEE73F6da9aE2e7E07`), hardcoded in the claim contract, whoever deploys it. Every address is in `addresses.json`.
 
-**How depositors claim.** The claim contract records each wallet's farm shares at deployment, read from RAKE's farm. Nobody types in an amount. Each depositor claims on https://rakeclaim.com from the wallet they deposited with and receives their share of every token the claim holds: BUSD, BTC, ETH, LINK, USDT, USDC, DOT and XVS. Every wallet's share is published in [depositor_share_of_each_frozen_pool.csv](data/depositor_share_of_each_frozen_pool.csv). *(Appendix [A3](APPENDIX.md#a3-the-claim-contract).)*
+**How depositors claim.** The claim contract records each wallet's farm shares at deployment, read from RAKE's farm. Nobody types in an amount. Each depositor claims on https://rakeclaim.com from the wallet they deposited with, after accepting the claim terms shown below under *Consent and waivers*, and receives their share of every token the claim holds: BUSD, BTC, ETH, LINK, USDT, USDC, DOT and XVS. Every wallet's share is published in [depositor_share_of_each_frozen_pool.csv](data/depositor_share_of_each_frozen_pool.csv). *(Appendix [A3](APPENDIX.md#a3-the-claim-contract).)*
 
 **Fees.** Venus 20%, for the governance action and the review. Recovery cost 10%, paid in underlying inside the Venus transaction *(Appendix [A6](APPENDIX.md#a6-recovery-cost-10))*. Depositors 70%. Neither fee depends on how many depositors claim.
 
 **Unclaimed funds.** After the 90 days, what is left goes to the strategies' owner. Since these events happened in 2021, a significant portion of the affected wallets are now inactive, lost or compromised. Sending tokens to them automatically would only result in permanent loss. The owner is a party to this recovery, since the positions sit in the owner's contracts. The owner also bore the cost of the 2021 compensation and paid for the work behind this recovery. The Venus Timelock opens the window as the last command of the Venus transaction; `sweep()` lets anyone send everything to the owner 90 days after `open()`. The 90 days start only when that transaction is confirmed: before it, nothing can be swept.
+
+**Consent and waivers.** Two groups confirm their agreement in writing: the people who made counterclaims to these funds, and every depositor who claims.
+
+*Counterclaimants.* The statement below is posted on Telegram. Each person who made a counterclaim confirms it by replying "I agree" from the same account, directly to their earlier counterclaim message.
+
+> **Statement of Consent by Counterclaimants: RAKE Farm / Venus Fund Recovery**
+>
+> We, the individuals confirming this statement below, are people who previously made a counterclaim to the funds locked in the Venus vaults following the RAKE Farm incident in 2021. We have reviewed the [final recovery proposal](https://github.com/Lefgk/venus-rake-recovery) and agree to it.
+>
+> We support the recovery proposal and request that Venus proceed with its approval and implementation.
+>
+> Subject to the successful execution of the proposal and the distribution of the funds as enforced by its smart contracts, each of us voluntarily and expressly retracts and withdraws our counterclaim, waives all civil claims, including claims for damages, and agrees not to pursue any legal action against the RAKE project and its owner, Venus Protocol, the Venus team, the Venus DAO, or any affiliated entities involved in its governance or operation, in connection with the original incident, the frozen funds or the recovery process. If the proposal is not executed, no rights are waived.
+>
+> To confirm, reply from the same account that made your counterclaim, directly to your earlier counterclaim message, with "I agree".
+
+*Depositors who claim.* The claim page shows the terms below in a popup, and the depositor must accept them before their wallet opens.
+
+> **Claim Terms and Waiver: RAKE Farm / Venus Fund Recovery**
+>
+> By claiming my share of the recovered funds, I confirm that:
+>
+> I have read the [recovery proposal](https://github.com/Lefgk/venus-rake-recovery) and understand how the funds are distributed: 70% to depositors, 20% to Venus and 10% to the RAKE owner as recovery cost. My share is calculated from the farm shares recorded for my wallet, and anything unclaimed 90 days after the countdown starts goes to the strategies' owner.
+>
+> I am claiming voluntarily, on my own behalf, from the wallet that holds the shares.
+>
+> In exchange for receiving my share, I waive all rights to bring any legal action, now or in the future, against the RAKE project and its owner, Venus Protocol, the Venus team, the Venus DAO, or any affiliated entities involved in its governance or operation, in connection with the original RAKE incident, the funds frozen in the Venus vaults, or the recovery and distribution of those funds, including the size of my share and the fees taken from the recovery.
+>
+> This waiver does not affect my right to receive my share as the claim contract provides.
+
+The agreement is also recorded on-chain. Every claim transaction must carry the exact sentence below, and the claim contract rejects a claim without it, including one made directly on BscScan. The sentence stays public in the depositor's own transaction.
+
+> I have read and agree to the Claim Terms and Waiver. By claiming, I waive all rights to future legal action against the RAKE project and its owner, Venus Protocol, the Venus team and the Venus DAO relating to the RAKE incident, the frozen funds and their recovery.
 
 **Notifying depositors.** When the window opens, each of the 103 wallets gets an on-chain message: a zero-value transaction carrying the claim link and the deadline. The vote and the claim window are also announced on the Venus governance forum, the Forex Shark Calls Telegram channel (@forexsharkcalls) that announced RAKE, and the owner's X account (https://x.com/F0r3x_Shark); the dates are on https://rakeclaim.com.
 

@@ -3,6 +3,10 @@ pragma solidity ^0.8.25;
 
 import "../src/RakeDepositorsClaim.sol";
 
+// The exact sentence a wallet accepts when it claims. Written out here so a wording change fails a test.
+string constant NOTE =
+    "I have read and agree to the Claim Terms and Waiver. By claiming, I waive all rights to future legal action against the RAKE project and its owner, Venus Protocol, the Venus team and the Venus DAO relating to the RAKE incident, the frozen funds and their recovery.";
+
 /// Implemented by the test that deploys a RakeDepositorsClaimHarness.
 interface IClaimCfg {
     function cfgFarm() external view returns (address);

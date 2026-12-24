@@ -3,6 +3,7 @@ pragma solidity ^0.8.25;
 
 import "forge-std/Test.sol";
 import "./Interfaces.sol";
+import {NOTE} from "./RakeDepositorsClaimHarness.sol";
 import "../src/RakeDepositorsClaim.sol";
 import "../src/libraries/VenusRescueProposalCommands.sol";
 import "../src/libraries/RescueContractsDeployment.sol";
@@ -149,9 +150,9 @@ contract PostRescueRakeFarmSafetyTest is Test {
         emit log_named_decimal_uint("2nd wallet USDC", qUsdc, 18);
 
         vm.prank(TOP);
-        claim.claim();
+        claim.claim(NOTE);
         vm.prank(SECOND);
-        claim.claim();
+        claim.claim(NOTE);
         assertEq(IERC20(claim.tokens(1)).balanceOf(TOP) >= qBtc, true);
         assertGt(qBtc, 1e18, "top wallet BTCB too small");
         assertGt(qUsdc, 70_000e18, "second wallet USDC too small");

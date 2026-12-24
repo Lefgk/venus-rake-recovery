@@ -81,7 +81,7 @@ sequenceDiagram
     R->>V: 3. hand over both addresses
     V->>V: 4. verify every address, then propose and vote the VIP
     V->>V: 5. VIP executes (48 h timelock): 26 commands, Venus 20% · fee 10% · claim 70%, open() starts the 90 days
-    D->>D: 6. claim() from their own wallets, 90 days
+    D->>D: 6. claim(note) from their own wallets, 90 days
     D->>R: 7. sweep(token) by anyone after the window: everything left to the fee recipient (RAKE owner)
 ```
 
@@ -92,7 +92,7 @@ sequenceDiagram
 | 3. Hand over both addresses | RAKE → Venus | `addresses.json` |
 | 4. Verify and vote | Venus | `addresses.json`, this repo's tests |
 | 5. Execute the 26-command VIP | Venus Normal Timelock | — |
-| 6. `claim()` | each depositor | their own wallet |
+| 6. `claim(note)` | each depositor | their own wallet |
 | 7. `sweep(token)` | anyone, 90 days after `open()` (never before it) | — |
 
 If Venus changes a market's implementation between steps 2 and 5, the VIP's first command, `preflight()`, makes it revert; the patch's `ORIGINAL_IMPL` constant must then be updated, the patch redeployed and the VIP rebuilt.
@@ -105,7 +105,7 @@ If Venus changes a market's implementation between steps 2 and 5, the VIP's firs
 flowchart LR
     D["deploy<br/>shares per wallet × token<br/>read from RakeFarm, frozen"] --> F["80% arrives as vTokens"]
     F --> O["open(), Venus Timelock only, once, last VIP command<br/>redeems to underlying, 10% fee out, 70% pooled (XVS can grow)"]
-    O --> C["claim() — 90 days<br/>each wallet, own tokens"]
+    O --> C["claim(note) — 90 days<br/>each wallet, own tokens"]
     C --> S["sweep(token) → fee recipient<br/>after 90 days"]
 ```
 
@@ -116,9 +116,10 @@ flowchart LR
 | Depositors | 70% |
 
 - **Entitlement:** a wallet's cut of a token = pool × (wallet's farm shares ÷ strategy `sharesTotal`), both fixed at deploy. No amounts are typed in. The recorded shares sum to each pool's total, so the 103-wallet list is complete. One wallet (`0x667cBbEd2E1295EC25381e2b056547eb90FC8F96`) holds a single share of the BUSD pool, worth less than 1 wei, so it receives nothing.
-- **Rules:** there is no owner. Only the Venus Normal Timelock (hardcoded) can call `open()`, once, as the VIP's last command; it reverts if no vTokens arrived for a market since `captureBefore()` ("market not rescued"). Pools and the 10% fee come only from what that redeem returned, so dust sent by anyone changes neither. `sweep(token)` (any token, vTokens included) sends everything to the fee recipient (the hardcoded RAKE owner) once 90 days have passed since `open()`, and never before `open()`: the funds and `open()` arrive in the same VIP transaction, so the countdown cannot start without them. Claims are paid only to `msg.sender`, with per-token flags so one token that refuses a transfer blocks only itself. A hard cap stops any token from paying out more than its pool.
+- **Rules:** there is no owner. Only the Venus Normal Timelock (hardcoded) can call `open()`, once, as the VIP's last command; it reverts if no vTokens arrived for a market since `captureBefore()` ("market not rescued"). Pools and the 10% fee come only from what that redeem returned, so dust sent by anyone changes neither. `sweep(token)` (any token, vTokens included) sends everything to the fee recipient (the hardcoded RAKE owner) once 90 days have passed since `open()`, and never before `open()`: the funds and `open()` arrive in the same VIP transaction, so the countdown cannot start without them. Claims are paid only to `msg.sender`, and only when the call carries the exact waiver sentence (`CLAIM_NOTE`). Per-token flags mean one token that refuses a transfer blocks only itself. A hard cap stops any token from paying out more than its pool.
 - **XVS (granted in the VIP, stays open):** the VIP grants the ~8,022 XVS the strategies earned to the claim contract; more can arrive later, in any number of transfers; Venus takes none of it; the claim sends 10% of each arrival to the fee recipient and the rest is claimable during the window. A wallet's XVS cut = XVS pool × Σ(pool weight × wallet shares ÷ total) ÷ Σ weights. The weights are the XVS each strategy earned (vETH 2,025 · vBUSD 1,887 · vUSDC 1,706 · vBTC 1,423 · vLINK 481 · vUSDT 421 · vDOT 79). The strategies' own XVS entitlement stays on Venus's books (5,455 XVS recorded today, the rest not yet indexed). Nobody can ever take it: `seizeVenus` walks every market ever listed and reverts on the delisted ones, and `claimVenus` can only pay it to the strategies, which cannot move XVS out.
-- **Can every wallet claim?** No depositor is a contract. 9 of the 103 carry EIP-7702 delegation code (`0xef0100…`); these are key-held wallets that call `claim()` directly.
+- **Can every wallet claim?** No depositor is a contract. 9 of the 103 carry EIP-7702 delegation code (`0xef0100…`); these are key-held wallets that call `claim(note)` directly.
+- **Waiver on-chain:** `claim(note)` and `claimToken(token, note)` revert with `terms not accepted` unless `note` equals `CLAIM_NOTE` word for word. The sentence is in the transaction's input data and in the `TermsAccepted(wallet, note)` event. The full terms are in [PROPOSAL.md](PROPOSAL.md), section 4, *Consent and waivers*.
 - **Entitlement table:** `data/depositor_share_of_each_frozen_pool.csv` gives each wallet's % of each pool, read from RakeFarm `userInfo` ÷ `sharesTotal`. The 103 wallets sum to 100.000000% of every pool. The constructor reads only the 146 wallet/pool pairs that hold shares and reverts unless they add up to each pool's `sharesTotal`. Amounts = % × the pool's depositor share on the day the funds arrive.
 - **Claim site:** https://rakeclaim.com
 
@@ -186,13 +187,13 @@ forge script script/simulation/SimulateVIP.s.sol --fork-url $BSC_RPC_URL
 
 | Suite | What it proves | Result |
 |---|---|---|
-| `RakeDepositorsClaimTest` | pro-rata split, 10% fee taken in underlying at `open()`, 90-day window, only the Venus Timelock opens and only once (1 wei cannot open early), only a RAKE market can record a rescue, dust (underlying or vTokens) changes neither pool nor fee, `open()` reverts if a market was not rescued, sweep only 90 days after `open()` (never before it), XVS 10% fee, weighting and late XVS, no double claim, claimable = 0 after the window | 23 / 23 |
+| `RakeDepositorsClaimTest` | pro-rata split, 10% fee taken in underlying at `open()`, 90-day window, only the Venus Timelock opens and only once (1 wei cannot open early), only a RAKE market can record a rescue, dust (underlying or vTokens) changes neither pool nor fee, `open()` reverts if a market was not rescued, sweep only 90 days after `open()` (never before it), XVS 10% fee, weighting and late XVS, no double claim, claimable = 0 after the window, no claim without the exact waiver sentence | 24 / 24 |
 | `VenusRescueProposalTest` | the proposal's exact 26 commands on a BSC fork (the same list the script prints): 20/10/70 split per market, `open()` last in the VIP, dust sent before the VIP not counted, admin-only patch, XVS settle for both holders = 0 (and the windfall without it), XVS grant (10% fee), other suppliers unchanged on all 7 markets; full chain VIP → `open()` → all 103 wallets claim exactly their share → pools empty to dust → sweep; only the Timelock opens, once; a late VIP starts the window when it runs; no sweep before the VIP; `preflight()` stops the VIP if an implementation, the treasury or a strategy's markets changed; a failed redeem pays out in vTokens; a failed fee transfer blocks nothing | 21 / 21 |
 | `PostRescueRakeFarmSafetyTest` | after the rescue: nobody can deposit, inflate farm shares or withdraw twice; the VIP opens and depositors claim | 1 / 1 |
 | `DeployTest` | the hardcoded RAKE owner is fee recipient (fee and leftovers), only the Timelock opens; tokens in market order; all 103 depositors snapshotted; the one patch is bound to the claim contract, the treasury and the shared implementation, and knows the 7 strategies; refuses to deploy if a market's implementation changed | 4 / 4 |
 | `VenusMarketRescuePatchTest` | debt settled from the strategies' own collateral on all 7 markets (20/80 vTokens, exchange rate never falls, one-wei drift bound), admin-only, one-shot, accrual required, unknown market reverts, no outside capital | 6 / 6 |
 
-Fork runs were made at BSC block 133,012,831 (55 / 55 pass).
+Fork runs were made at BSC block 133,013,326 (56 / 56 pass).
 
 ---
 

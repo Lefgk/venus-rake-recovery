@@ -181,8 +181,9 @@ contract SimulateVIP is Script {
             if (want[i] > 0) any = true;
         }
         if (!any) return false;
+        string memory note = claim.CLAIM_NOTE();
         vm.prank(w);
-        claim.claim();
+        claim.claim(note);
         string memory line = string.concat("     MOVE  claim -> ", vm.toString(w), " :");
         for (uint256 i; i <= n; ++i) {
             uint256 got = IERC20Sim(pay[i]).balanceOf(w) - b0[i];

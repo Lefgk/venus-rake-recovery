@@ -3,6 +3,7 @@ pragma solidity ^0.8.25;
 
 import "forge-std/Test.sol";
 import "./Interfaces.sol";
+import {NOTE} from "./RakeDepositorsClaimHarness.sol";
 import "../src/VenusMarketRescuePatch.sol";
 import "../src/RakeDepositorsClaim.sol";
 import "../src/libraries/RescueContractsDeployment.sol";
@@ -366,7 +367,7 @@ contract VenusRescueProposalTest is Test {
         }
         uint256 want = claim.claimable(w, eth);
         vm.prank(w);
-        claim.claimToken(eth);
+        claim.claimToken(eth, NOTE);
         assertEq(IERC20(vEth).balanceOf(w), want, "claim did not pay vTokens");
     }
 
@@ -392,7 +393,7 @@ contract VenusRescueProposalTest is Test {
             if (claim.claimable(ws[k], XVS) > 0) w = ws[k];
         }
         vm.prank(w);
-        claim.claim();
+        claim.claim(NOTE);
         assertEq(claim.pool(XVS) + dueXvs, GRANT, "kept XVS fee re-counted as arrived");
 
         vm.clearMockedCalls();
@@ -550,7 +551,7 @@ contract VenusRescueProposalTest is Test {
                 continue;
             }
             vm.prank(w);
-            claim.claim();
+            claim.claim(NOTE);
             console.log("claimed", k, w);
             assertTrue(claim.claimedAll(w), "not fully claimed");
             for (uint256 i; i <= n; ++i) {
