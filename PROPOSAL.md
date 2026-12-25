@@ -63,9 +63,9 @@ flowchart LR
 
 **Unclaimed funds.** After the 90 days, what is left goes to the strategies' owner. Since these events happened in 2021, a significant portion of the affected wallets are now inactive, lost or compromised. Sending tokens to them automatically would only result in permanent loss. The owner is a party to this recovery, since the positions sit in the owner's contracts. The owner also bore the cost of the 2021 compensation and paid for the work behind this recovery. The Venus Timelock opens the window as the last command of the Venus transaction; `sweep()` lets anyone send everything to the owner 90 days after `open()`. The 90 days start only when that transaction is confirmed: before it, nothing can be swept.
 
-**Consent and waivers.** Two groups confirm their agreement in writing: the people who made counterclaims to these funds, and every depositor who claims.
+**Consent and waivers.** Two groups confirm their agreement in writing: the people who made counterclaims to these funds ([their statement](#consent-statement)), and every depositor who claims ([the claim terms](#claim-terms) and [the sentence saved on-chain](#on-chain-sentence)).
 
-*Counterclaimants.* The statement below is posted on Telegram. Each person who made a counterclaim confirms it by replying "I agree" from the same account, directly to their earlier counterclaim message.
+<a id="consent-statement"></a>*Counterclaimants.* The statement below is posted on Telegram. Each person who made a counterclaim confirms it by replying "I agree" from the same account, directly to their earlier counterclaim message.
 
 > **Statement of Consent by Counterclaimants: RAKE Farm / Venus Fund Recovery**
 >
@@ -77,7 +77,7 @@ flowchart LR
 >
 > To confirm, reply from the same account that made your counterclaim, directly to your earlier counterclaim message, with "I agree".
 
-*Depositors who claim.* The claim page shows the terms below in a popup, and the depositor must accept them before their wallet opens.
+<a id="claim-terms"></a>*Depositors who claim.* The claim page shows the terms below in a popup, and the depositor must accept them before their wallet opens.
 
 > **Claim Terms and Waiver: RAKE Farm / Venus Fund Recovery**
 >
@@ -91,7 +91,7 @@ flowchart LR
 >
 > This waiver does not affect my right to receive my share as the claim contract provides.
 
-The agreement is also recorded on-chain. Every claim transaction must carry the exact sentence below, and the claim contract rejects a claim without it, including one made directly on BscScan. The sentence stays public in the depositor's own transaction.
+<a id="on-chain-sentence"></a>The agreement is also recorded on-chain. Every claim transaction must carry the exact sentence below, and the claim contract rejects a claim without it, including one made directly on BscScan. The sentence stays public on-chain in the depositor's own transaction, viewable on [bscscan.com](https://bscscan.com).
 
 > I have read and agree to the Claim Terms and Waiver. By claiming, I waive all rights to future legal action against the RAKE project and its owner, Venus Protocol, the Venus team and the Venus DAO relating to the RAKE incident, the frozen funds and their recovery.
 
